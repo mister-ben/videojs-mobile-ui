@@ -26,13 +26,8 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest]
-    env:
-      BROWSER_STACK_USERNAME: ${{secrets.BROWSER_STACK_USERNAME}}
-      BROWSER_STACK_ACCESS_KEY: ${{secrets.BROWSER_STACK_ACCESS_KEY}}
     runs-on: ${{matrix.os}}
     steps:
-    - name: Disable apparmor, which breaks chromium headless
-      run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
     - name: checkout code
       uses: actions/checkout@v4
 
@@ -68,10 +63,11 @@ jobs:
     - name: Verify release package
       run: npm run prepublishOnly
 
-    - name: run npm test
-      uses: GabrielBB/xvfb-action@v1
-      with:
-        run: npm test -- --browsers ChromeHeadless,FirefoxHeadless
+    - name: Install Playwright browsers
+      run: npx playwright install --with-deps chromium firefox webkit
+
+    - name: Run npm test
+      run: npm test
 
     - name: Upload coverage to Codecov
       uses: codecov/codecov-action@v7

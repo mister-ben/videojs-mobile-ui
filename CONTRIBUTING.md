@@ -12,6 +12,7 @@ Make sure you have Node.js 24 (as specified in `.nvmrc`) and npm installed.
 
 1. Fork this repository and clone your fork
 1. Install dependencies: `npm install`
+1. Install test browsers: `npx playwright install chromium firefox webkit`
 1. Run a development server: `npm start`
 
 ### Making Changes
@@ -22,15 +23,33 @@ When you've made your changes, push your commit(s) to your fork and issue a pull
 
 ### Running Tests
 
-Testing is a crucial part of any software project. For all but the most trivial changes (typos, etc) test cases are expected. Tests are run in actual browsers using [Karma][karma].
+Testing is a crucial part of any software project. For all but the most trivial
+changes (typos, etc) test cases are expected. The existing QUnit bundle runs
+in real browsers using [Playwright][playwright].
 
-- In all available and supported browsers: `npm test`
-- In a specific browser: `npm test -- --browsers ChromeHeadless` or `npm test -- --browsers FirefoxHeadless`.
-- Build-task checks without a browser: `npm run test:tasks` (also included in `npm test`).
-- While development server is running (`npm start`), navigate to [`http://localhost:9999/test/`][local]
+- In Chromium, Firefox and WebKit: `npm test`
+- In selected browsers: `npm test -- --browsers chromium,firefox`
+- In a visible browser: `npm test -- --browsers chromium --headed`
+- To rerun an already-built, instrumented test bundle: `npm run test:browsers`
+- Build-task checks without a browser: `npm run test:tasks`.
+- Test-runner checks without a browser: `npm run test:browser-runner`.
+- While developing with `npm start`, navigate to [the demo][demo] or
+  [the interactive QUnit runner][local]. Reload the page after a rebuild.
+- To serve previously built assets without watching: `npm run server`.
 
+The server binds to loopback by default and exposes only demo/test assets.
+For manual testing on a device on your own network, explicitly set
+`MOBILE_UI_HOST=0.0.0.0` (and optionally `MOBILE_UI_PORT`) before starting it.
+The automated runner always uses loopback and an ephemeral port.
 
-[karma]: http://karma-runner.github.io/
+Playwright installs its own browser builds; WebKit is not a substitute for
+testing actual Safari on macOS or iOS. The former automated BrowserStack
+launchers and installed-browser auto-discovery are not carried over. The
+standalone QUnit page can still be opened manually in Safari or a remote
+browser with access to the development server.
+
+[playwright]: https://playwright.dev/
+[demo]: http://localhost:9999/
 [local]: http://localhost:9999/test/
 [conventions]: https://github.com/videojs/generator-videojs-plugin/blob/master/docs/conventions.md
 
@@ -47,7 +66,7 @@ the legacy JSDoc rules). A separate ESLint major upgrade can migrate those rules
 
 The scoped flat-cache 4.0.1 override removes the lint cache's dependency on
 rimraf 3 and glob 7 while retaining its existing cache API. This override only
-applies to ESLint; Karma's dependency tree is unchanged.
+applies to ESLint. The browser test runner no longer depends on glob or rimraf.
 
 ### Styles and build tasks
 
@@ -75,7 +94,7 @@ These checks also run as part of `npm test`.
 ### Coverage reports
 
 `npm test` collects source-mapped coverage from each browser and merges it after
-Karma finishes. HTML, LCOV, JSON and text reports are generated once under
+the browser runs finish. HTML, LCOV, JSON and text reports are generated once under
 `test/dist/coverage/`; the console summary describes that combined coverage.
 A statement or branch is covered if any participating browser exercises it.
 Individual browser results are retained as JSON under `test/dist/coverage/browsers/`,
@@ -83,16 +102,14 @@ with browser names and unique IDs recorded for diagnosis.
 
 Missing or empty browser coverage fails report generation. Failed tests retain
 their failure status and cannot leave a stale successful report from an earlier
-run. `npm run test:coverage` checks merging and reporting without a browser; these
-checks also run in `npm test`. Running Karma directly only collects the individual
-results; run `node scripts/coverage.js` afterwards to generate the merged reports.
-Development server mode (`npm start` or `npm run server`) does not collect coverage.
+browser run. `npm run test:coverage` checks merging and reporting without a browser;
+these checks also run in `npm test`. Running `npm run test:browsers` directly
+collects the individual results; run `node scripts/coverage.js` afterwards to
+generate the merged reports. Development server/watch mode does not collect
+coverage (watch builds are not instrumented).
 
-CI explicitly runs `ChromeHeadless` and `FirefoxHeadless` so coverage does not
-depend on automatic browser discovery. Local `npm test` retains browser discovery;
-use `npm test -- --browsers ChromeHeadless,FirefoxHeadless` for the same browser
-list as CI. Existing BrowserStack launchers remain available through an explicit
-browser list. Mobile Safari compatibility is a separate follow-up.
+CI installs and runs Chromium, Firefox and WebKit, consistently with the
+default local test browser list.
 
 ### Publishing checks
 
