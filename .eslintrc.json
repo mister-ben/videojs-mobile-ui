@@ -1,0 +1,13 @@
+{
+  "root": true,
+  "extends": [
+    "videojs"
+  ],
+  "ignorePatterns": [
+    "es",
+    "cjs",
+    "dist",
+    "docs",
+    "test/dist"
+  ]
+}
