@@ -34,6 +34,21 @@ Testing is a crucial part of any software project. For all but the most trivial 
 [local]: http://localhost:9999/test/
 [conventions]: https://github.com/videojs/generator-videojs-plugin/blob/master/docs/conventions.md
 
+### JavaScript linting
+
+Run `npm run lint` to check JavaScript and `npm run lint -- --fix` to apply
+automatic fixes. The same lint check runs as part of `npm test`.
+
+The ESLint configuration extends `eslint-config-videojs` directly, retaining
+the rules, parser settings, environments and generated-directory exclusions
+previously used by videojs-standard. The ESLint and plugin versions are pinned
+to their previous resolved versions to avoid changing rule behaviour (including
+the legacy JSDoc rules). A separate ESLint major upgrade can migrate those rules.
+
+The scoped flat-cache 4.0.1 override removes the lint cache's dependency on
+rimraf 3 and glob 7 while retaining its existing cache API. This override only
+applies to ESLint; Karma's dependency tree is unchanged.
+
 ### Styles and build tasks
 
 Edit `src/plugin.css` as ordinary, unnested CSS. `npm run build:css` copies it
