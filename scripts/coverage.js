@@ -9,30 +9,29 @@ const coverageDirectory = basePath => path.resolve(basePath, 'test/dist/coverage
 const browserFile = id => Buffer.from(String(id)).toString('hex') + '.json';
 
 /**
- * Store Karma's asynchronously remapped coverage by browser ID.
+ * Store source-mapped coverage by browser ID.
  *
  * @param {string} basePath Project directory.
  */
 function CoverageResults(basePath) {
   const directory = coverageDirectory(basePath);
 
-  this.onRunStart = () => {
+  this.start = () => {
     remove(directory);
     fs.mkdirSync(path.join(directory, 'browsers'), {recursive: true});
   };
-  this.onCoverageComplete = (browser, coverage) => {
+  this.record = (browser, coverage) => {
     fs.writeFileSync(path.join(directory, 'browsers', browserFile(browser.id)), JSON.stringify({
       id: browser.id, name: browser.name, coverage
     }));
   };
-  this.onRunComplete = (browsers, results) => {
+  this.finish = (browsers, failed) => {
     fs.writeFileSync(path.join(directory, 'run.json'), JSON.stringify({
       browsers: browsers.map(browser => ({id: browser.id, name: browser.name})),
-      failed: Boolean(results.exitCode || results.failed || results.error || results.disconnected)
+      failed: Boolean(failed)
     }));
   };
 }
-CoverageResults.$inject = ['config.basePath'];
 
 const writeReports = basePath => {
   const directory = coverageDirectory(basePath);
