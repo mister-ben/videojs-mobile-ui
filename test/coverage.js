@@ -31,12 +31,12 @@ try {
   fs.writeFileSync(source, 'true;\ntrue;\n');
   const reporter = new CoverageResults(fixture);
 
-  reporter.onRunStart();
+  reporter.start();
   // Some browsers run a subset of tests. Union their hits, not percentages.
-  reporter.onRunComplete(browsers, {exitCode: 0});
-  reporter.onCoverageComplete(firefox, coverage(0, 1));
-  reporter.onCoverageComplete(otherChrome, coverage(1, 0));
-  reporter.onCoverageComplete(chrome, coverage(1, 0));
+  reporter.finish(browsers, false);
+  reporter.record(firefox, coverage(0, 1));
+  reporter.record(otherChrome, coverage(1, 0));
+  reporter.record(chrome, coverage(1, 0));
   const merged = writeReports(fixture);
 
   assert.strictEqual(merged.getCoverageSummary().statements.pct, 100);
@@ -45,38 +45,38 @@ try {
   assert.strictEqual(fs.readdirSync(path.join(directory, 'browsers')).length, 3);
   const first = snapshot();
 
-  reporter.onRunStart();
+  reporter.start();
   assert.ok(!fs.existsSync(path.join(directory, 'text.txt')), 'remove stale aggregate reports');
-  reporter.onCoverageComplete(chrome, coverage(1, 0));
-  reporter.onCoverageComplete(otherChrome, coverage(1, 0));
-  reporter.onCoverageComplete(firefox, coverage(0, 1));
-  reporter.onRunComplete(browsers.slice().reverse(), {exitCode: 0});
+  reporter.record(chrome, coverage(1, 0));
+  reporter.record(otherChrome, coverage(1, 0));
+  reporter.record(firefox, coverage(0, 1));
+  reporter.finish(browsers.slice().reverse(), false);
   writeReports(fixture);
   assert.deepStrictEqual(snapshot(), first, 'browser completion and reporting order do not change reports');
 
-  reporter.onRunStart();
-  reporter.onRunComplete(browsers, {exitCode: 0});
-  reporter.onCoverageComplete(chrome, coverage(1, 0));
+  reporter.start();
+  reporter.finish(browsers, false);
+  reporter.record(chrome, coverage(1, 0));
   assert.throws(() => writeReports(fixture), /Missing coverage/);
   assert.ok(!fs.existsSync(path.join(directory, 'text.txt')), 'missing browser cannot produce an aggregate report');
 
-  reporter.onRunStart();
-  reporter.onRunComplete([chrome], {failed: 1});
-  reporter.onCoverageComplete(chrome, coverage(1, 0));
+  reporter.start();
+  reporter.finish([chrome], true);
+  reporter.record(chrome, coverage(1, 0));
   assert.throws(() => writeReports(fixture), /unsuccessful/);
   assert.ok(!fs.existsSync(path.join(directory, 'text.txt')));
 
-  reporter.onRunStart();
-  reporter.onRunComplete([chrome], {disconnected: true});
+  reporter.start();
+  reporter.finish([chrome], true);
   assert.throws(() => writeReports(fixture), /unsuccessful/);
 
-  reporter.onRunStart();
-  reporter.onRunComplete([], {exitCode: 0});
+  reporter.start();
+  reporter.finish([], false);
   assert.throws(() => writeReports(fixture), /empty/);
 
-  reporter.onRunStart();
-  reporter.onRunComplete([chrome], {exitCode: 0});
-  reporter.onCoverageComplete(chrome, {});
+  reporter.start();
+  reporter.finish([chrome], false);
+  reporter.record(chrome, {});
   assert.throws(() => writeReports(fixture), /empty coverage/);
   console.log('Coverage checks passed: merged hits, browser identity, report order, stale data and failed/missing results.');
 } finally {

@@ -25,9 +25,7 @@ const watch = () => runner.parallel([
   runner.script('css.js', ['--watch', ...args]),
   runner.tool('rollup', 'rollup', ['-c', 'scripts/rollup.config.js', '-w', ...args])
 ]);
-const server = () => runner.tool('karma', 'karma', [
-  'start', 'scripts/karma.conf.js', '--singleRun=false', '--auto-watch', ...args
-]);
+const server = () => runner.script('test-server.js');
 const tasks = {
   clean,
   'build': () => build(),
@@ -41,13 +39,14 @@ const tasks = {
     await runner.script('../test/changelog.js');
     await runner.script('../test/package.js');
     await runner.script('../test/coverage.js');
+    await runner.script('../test/browser-runner.js');
     await runner.tool('typescript', 'tsc', ['-p', 'test/types/tsconfig.json']);
     await runner.tool('typescript', 'tsc', ['-p', 'test/types/tsconfig.bundler.json']);
     await runner.tool('typescript', 'tsc', ['-p', 'test/types/tsconfig.verbatim.json']);
     await runner.tool('typescript', 'tsc', ['-p', 'test/types/tsconfig.no-augmentation.json']);
     await runner.tool('typescript', 'tsc', ['-p', 'test/types/tsconfig.local-augmentation.json']);
     await build({TEST_BUNDLE_ONLY: '1'});
-    await runner.tool('karma', 'karma', ['start', 'scripts/karma.conf.js', ...args]);
+    await runner.script('browser-tests.js', args);
     await runner.script('coverage.js');
   },
   'posttest': () => process.stdout.write(fs.readFileSync(path.resolve(__dirname, '../test/dist/coverage/text.txt'))),
