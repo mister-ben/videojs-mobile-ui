@@ -7,38 +7,19 @@ import videojs from 'video.js';
 import plugin from '../src/plugin';
 import {beforeEach, afterEach} from './helpers/mobile-player';
 
-const createTouch = (el, opts) => {
-  if ('Touch' in window) {
-    opts.identifier = Date.now();
-    opts.target = el;
-
-    return new window.Touch(opts);
-  }
-
-  return opts;
-};
-
+// A real dispatchable DOM event with the payload the plugin uses. Some
+// browsers expose Touch/TouchEvent but disallow constructing them (WebKit).
+// These unit tests exercise the swipe handlers, not native touch generation.
 const createTouchEvent = (el, evt, opts) => {
-  if ('TouchEvent' in window) {
-    opts.identifier = Date.now();
-    opts.target = el;
+  const event = new window.Event(evt, {bubbles: opts.bubbles, cancelable: opts.cancelable});
+  const touches = list => list.map(touch => ({identifier: 0, target: el, ...touch}));
 
-    opts.touches = opts.touches.map((t) => {
-      return createTouch(el, t);
-    });
-    opts.changedTouches = opts.changedTouches.map((t) => {
-      return createTouch(el, t);
-    });
-
-    return new window.TouchEvent(evt, opts);
-  }
-
-  opts.type = evt;
-
-  return opts;
+  Object.defineProperties(event, {
+    touches: {value: touches(opts.touches)},
+    changedTouches: {value: touches(opts.changedTouches)}
+  });
+  return event;
 };
-
-const skipWithoutTouch = 'TouchEvent' in window ? 'test' : 'skip';
 
 QUnit.test('the environment is sane', function(assert) {
   assert.strictEqual(typeof Array.isArray, 'function', 'es5 exists');
@@ -79,7 +60,7 @@ QUnit.test('swipeFromFullscreen: adds CSS class when enabled', function(assert) 
   assert.false(this.player.hasClass('using-fs-swipe-up'), 'does not add using-fs-swipe-up class');
 });
 
-QUnit[skipWithoutTouch]('touch start outside fullscreen', function(assert) {
+QUnit.test('touch start outside fullscreen', function(assert) {
   this.player.mobileUi({
     fullscreen: {
       swipeToFullscreen: true,
@@ -97,13 +78,14 @@ QUnit[skipWithoutTouch]('touch start outside fullscreen', function(assert) {
     changedTouches: [{ clientY: 100 }]
   });
 
-  this.player.el().dispatchEvent(touchEvent);
+  const techEl = this.player.tech_.el();
 
-  // Test that the event listener is properly set up
-  assert.expect(0);
+  techEl.style.transition = 'transform 1s';
+  this.player.el().dispatchEvent(touchEvent);
+  assert.strictEqual(techEl.style.transition, '', 'touch start clears the previous transition');
 });
 
-QUnit[skipWithoutTouch]('prevents swiping when feature disabled', function(assert) {
+QUnit.test('prevents swiping when feature disabled', function(assert) {
   this.player.mobileUi({
     fullscreen: {
       swipeToFullscreen: false,
@@ -144,7 +126,7 @@ QUnit[skipWithoutTouch]('prevents swiping when feature disabled', function(asser
   assert.notOk(this.player.requestFullscreen.called, 'requestFullscreen not called when swipe disabled');
 });
 
-QUnit[skipWithoutTouch]('scales element on touch move', function(assert) {
+QUnit.test('scales element on touch move', function(assert) {
   this.player.mobileUi({
     fullscreen: {
       swipeToFullscreen: true,
@@ -177,7 +159,7 @@ QUnit[skipWithoutTouch]('scales element on touch move', function(assert) {
   assert.ok(techEl.style.transform.includes('scale('), 'applies scale transform on touch move');
 });
 
-QUnit[skipWithoutTouch]('enters fullscreen on swipe up', function(assert) {
+QUnit.test('enters fullscreen on swipe up', function(assert) {
   this.player.mobileUi({
     fullscreen: {
       swipeToFullscreen: true,
@@ -211,7 +193,7 @@ QUnit[skipWithoutTouch]('enters fullscreen on swipe up', function(assert) {
   assert.true(this.player.requestFullscreen.called, 'requestFullscreen called on swipe up above threshold');
 });
 
-QUnit[skipWithoutTouch]('exits fullscreen on swipe down', function(assert) {
+QUnit.test('exits fullscreen on swipe down', function(assert) {
   this.player.mobileUi({
     fullscreen: {
       swipeToFullscreen: true,
@@ -245,7 +227,7 @@ QUnit[skipWithoutTouch]('exits fullscreen on swipe down', function(assert) {
   assert.true(this.player.exitFullscreen.called, 'exitFullscreen called on swipe down below threshold');
 });
 
-QUnit[skipWithoutTouch]('respects swipe threshold', function(assert) {
+QUnit.test('respects swipe threshold', function(assert) {
   this.player.mobileUi({
     fullscreen: {
       swipeToFullscreen: true,
@@ -280,7 +262,7 @@ QUnit[skipWithoutTouch]('respects swipe threshold', function(assert) {
   assert.notOk(this.player.requestFullscreen.called, 'requestFullscreen not called when swipe below threshold');
 });
 
-QUnit[skipWithoutTouch]('handles touchcancel event', function(assert) {
+QUnit.test('handles touchcancel event', function(assert) {
   this.player.mobileUi({
     fullscreen: {
       swipeToFullscreen: true,

@@ -1,5 +1,4 @@
 /* eslint-disable no-console */
-/* global window */
 const path = require('path');
 const {parseArgs} = require('util');
 const {createCoverageMap} = require('istanbul-lib-coverage');
@@ -36,12 +35,30 @@ const validateResult = ({result, coverage, errors}) => {
   }
 };
 
-const runBrowser = async (engine, name, url, headed) => {
+const runBrowser = async (engine, name, url, headed, timeout = 60000) => {
   const browser = await engine.launch({headless: !headed});
 
   try {
     const page = await browser.newPage();
     const errors = [];
+    let complete;
+    let currentTest = 'Waiting for QUnit to start';
+    let completed = 0;
+    const completion = new Promise(resolve => {
+      complete = resolve;
+    });
+
+    // Install the binding before navigation. Browser-side polling can be
+    // stranded when a test replaces requestAnimationFrame or setTimeout.
+    await page.exposeFunction('__mobileUiNotify', (event, data) => {
+      if (event === 'testStart') {
+        currentTest = data;
+      } else if (event === 'testEnd') {
+        completed++;
+      } else if (event === 'runEnd') {
+        complete(data);
+      }
+    });
 
     page.on('pageerror', error => errors.push(error.message));
     page.on('response', response => {
@@ -59,14 +76,20 @@ const runBrowser = async (engine, name, url, headed) => {
     if (!response || !response.ok()) {
       throw new Error('Unable to load the QUnit runner');
     }
+    let timer;
+    const deadline = new Promise((resolve, reject) => {
+      timer = setTimeout(() => reject(new Error(`QUnit did not finish within ${timeout}ms; completed ${completed} tests; last test: ${currentTest}`)), timeout);
+    });
+    let outcome;
+
     try {
-      await page.waitForFunction(() => Boolean(window.__mobileUiTestResult), null, {timeout: 300000});
+      outcome = await Promise.race([completion, deadline]);
     } catch (error) {
       throw new Error([error.message, ...errors].join('\n'));
+    } finally {
+      clearTimeout(timer);
     }
-    const {result, coverage} = await page.evaluate(() => ({
-      result: window.__mobileUiTestResult, coverage: window.__coverage__
-    }));
+    const {result, coverage} = outcome;
 
     validateResult({result, coverage, errors});
     const remapped = await createSourceMapStore().transformCoverage(createCoverageMap(coverage));

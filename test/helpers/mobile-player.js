@@ -11,7 +11,12 @@ export const setPlatform = function(platform) {
 export const beforeEach = function() {
   this.restoreProperties = [];
   this.sandbox = sinon.createSandbox();
-  this.clock = this.sandbox.useFakeTimers();
+  // Only virtualize timers needed by the plugin. Leave native microtasks
+  // and other scheduling APIs available to the asynchronous test harness.
+  this.clock = this.sandbox.useFakeTimers({
+    toFake: ['Date', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval',
+      'requestAnimationFrame', 'cancelAnimationFrame']
+  });
   // Video.js freezes its browser flags; replace the container, not its fields.
   this.browser = {...videojs.browser, IS_IOS: false, IS_ANDROID: true};
   this.sandbox.stub(videojs, 'browser').value(this.browser);

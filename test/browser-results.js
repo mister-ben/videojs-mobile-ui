@@ -6,8 +6,17 @@ QUnit.config.testTimeout = 5000;
 QUnit.config.failOnZeroTests = true;
 
 const failures = [];
+const notify = (event, data) => {
+  // The standalone HTML page also works without Playwright.
+  if (typeof window.__mobileUiNotify === 'function') {
+    window.__mobileUiNotify(event, data).catch(() => {});
+  }
+};
+
+QUnit.on('testStart', test => notify('testStart', test.fullName.join(' > ')));
 
 QUnit.on('testEnd', test => {
+  notify('testEnd');
   if (test.status === 'failed') {
     failures.push({
       name: test.fullName.join(' > '),
@@ -21,4 +30,5 @@ QUnit.on('runEnd', result => {
     counts: result.testCounts,
     failures
   };
+  notify('runEnd', {result: window.__mobileUiTestResult, coverage: window.__coverage__});
 });

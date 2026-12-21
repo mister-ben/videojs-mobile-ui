@@ -64,10 +64,21 @@ require('../scripts/process')().main(async () => {
   }}};
 
   vm.runInNewContext(fs.readFileSync(path.resolve(__dirname, 'browser-results.js'), 'utf8'), context);
+  const notifications = [];
+
+  context.window.__mobileUiNotify = async (event, data) => {
+    notifications.push({event, data});
+  };
+  handlers.testStart({fullName: ['module', 'test']});
   handlers.testEnd({status: 'failed', fullName: ['module', 'test'], errors: [{message: 'failure', stack: 'stack'}]});
   handlers.runEnd({status: 'failed', testCounts: {total: 1, failed: 1}});
   assert.strictEqual(context.window.__mobileUiTestResult.failures[0].name, 'module > test');
   assert.strictEqual(context.window.__mobileUiTestResult.failures[0].errors[0].message, 'failure');
+  assert.deepStrictEqual(notifications.map(notification => notification.event), ['testStart', 'testEnd', 'runEnd']);
+  assert.strictEqual(notifications[0].data, 'module > test');
+  assert.strictEqual(notifications[2].data.result, context.window.__mobileUiTestResult);
+  delete context.window.__mobileUiNotify;
+  handlers.testStart({fullName: ['manual', 'test']});
 
   const testPage = await request('/test/');
 
@@ -86,9 +97,21 @@ require('../scripts/process')().main(async () => {
   let launchOptions;
   const page = new EventEmitter();
 
-  page.goto = async () => ({ok: () => true});
-  page.waitForFunction = async () => {};
-  page.evaluate = async () => ({result, coverage});
+  let notify;
+  let outcome = {result, coverage};
+
+  page.exposeFunction = async (name, callback) => {
+    assert.strictEqual(name, '__mobileUiNotify');
+    notify = callback;
+  };
+  // Completion may occur before navigation has resolved. No in-page
+  // timer, animation frame or evaluation is required to receive it.
+  page.goto = async () => {
+    notify('testStart', 'module > test');
+    notify('testEnd');
+    notify('runEnd', outcome);
+    return {ok: () => true};
+  };
   const engine = {launch: async options => {
     launchOptions = options;
     return {
@@ -104,13 +127,20 @@ require('../scripts/process')().main(async () => {
   assert.strictEqual(browser.name, 'chromium test');
   assert.strictEqual(browser.coverage[source].s[0], 1);
   assert.deepStrictEqual(launchOptions, {headless: true});
-  page.evaluate = async () => ({result: {...result, status: 'failed'}, coverage});
+  outcome = {result: {...result, status: 'failed'}, coverage};
   await assert.rejects(runBrowser(engine, 'chromium', 'http://example.test/test/', true));
   assert.deepStrictEqual(launchOptions, {headless: false});
-  page.waitForFunction = async () => {
-    throw new Error('timed out');
+  page.goto = async () => {
+    notify('testStart', 'module > completed');
+    notify('testEnd');
+    notify('testStart', 'module > blocked');
+    page.emit('pageerror', new Error('browser error'));
+    return {ok: () => true};
   };
-  await assert.rejects(runBrowser(engine, 'chromium', 'http://example.test/test/', false), /timed out/);
+  await assert.rejects(
+    runBrowser(engine, 'chromium', 'http://example.test/test/', false, 10),
+    /completed 1 tests; last test: module > blocked[\s\S]*browser error/
+  );
   assert.strictEqual(closed, 3, 'browser closes on success, assertion failure and timeout');
   console.log('Browser runner checks passed: browser selection, result validation, failure details, static routes and cleanup.');
 });
