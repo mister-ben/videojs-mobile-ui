@@ -34,10 +34,10 @@ jobs:
     - name: Disable apparmor, which breaks chromium headless
       run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
     - name: checkout code
-      uses: actions/checkout@v4
+      uses: actions/checkout@v7
 
     - name: Cache dependencies
-      uses: actions/cache@v3
+      uses: actions/cache@v6
       with:
         path: |
           ~/.npm
